@@ -76,3 +76,6 @@ Verify complete generation, consistent casting,
 correct sequencing and independent MP3 playback.
 
 Next action: implement and test R3–R6.
+
+## Checkpoint — 17 December 2026
+R3–R6 implementation: parser commit fe7e256, interface commit a1a7ff1. Both files retrieved from main. Three parser test cases passed before commit: Last Train (3 characters, 12 speeches), multiple scenes/multiline dialogue, and ambiguity warnings. CEO reported 'works!' following the live acceptance instructions for script loading, casting, scene generation, playback and MP3 export. Individual live checks were not separately reported. Provisionally accepted; confirm full voice inventory, ambiguous standalone headings, licence conditions and individual export checks before final acceptance. Next: R7 second speech engine, after outstanding checks.
