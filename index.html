@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>One Take Theatre — R2</title>
+<style>
+body {
+  background: #181818;
+  color: #eee;
+  font: 18px Arial, sans-serif;
+  max-width: 800px;
+  margin: 60px auto;
+  padding: 20px;
+}
+button {
+  padding: 15px;
+  margin: 8px 4px;
+  font-size: 17px;
+  cursor: pointer;
+}
+audio { width: 100%; margin-top: 20px; }
+pre { white-space: pre-wrap; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+</head>
+<body>
+<h1>ONE TAKE THEATRE</h1>
+<p>R2 — Speech Engine Test</p>
+<p><b>Arthur:</b> I thought you were leaving.</p>
+<p><b>Margaret:</b> I was. Something peculiar happened.</p>
+
+<button id="generate">Generate dialogue</button>
+<button id="mp3" disabled>Save MP3</button>
+<button id="wav" disabled>Save WAV</button>
+<audio id="player" controls></audio>
+<pre id="status">Ready.</pre>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+let pcm, wav, tts, playbackURL;
+const rate = 24000;
+const log = text => $("status").textContent += "\n" + text;
+
+function makeWav(samples) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buffer);
+  const str = (offset, text) => {
+    [...text].forEach((c,i) =>
+      v.setUint8(offset+i,c.charCodeAt(0)));
+  };
+  str(0,"RIFF");
+  v.setUint32(4,36+samples.length*2,true);
+  str(8,"WAVE");
+  str(12,"fmt ");
+  v.setUint32(16,16,true);
+  v.setUint16(20,1,true);
+  v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);
+  v.setUint32(28,rate*2,true);
+  v.setUint16(32,2,true);
+  v.setUint16(34,16,true);
+  str(36,"data");
+  v.setUint32(40,samples.length*2,true);
+  samples.forEach((s,i) =>
+    v.setInt16(44+i*2,s,true));
+  return new Blob([buffer],{type:"audio/wav"});
+}
+
+function download(blob,name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+$("generate").onclick = async () => {
+  $("generate").disabled = true;
+  $("mp3").disabled = true;
+  $("wav").disabled = true;
+  $("status").textContent = "Loading Kokoro...";
+  try {
+    if (!tts) {
+      const {KokoroTTS} = await import(
+        "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js"
+      );
+      tts = await KokoroTTS.from_pretrained(
+        "onnx-community/Kokoro-82M-v1.0-ONNX",
+        {dtype:"q8",device:"wasm"}
+      );
+    }
+    log("Model loaded.");
+
+    const parts = [];
+    for (const [text,voice] of [
+      ["I thought you were leaving.","am_michael"],
+      ["I was. Something peculiar happened.","af_heart"]
+    ]) {
+      const result = await tts.generate(text,{voice});
+      const samples = result.audio;
+      if (!samples?.length ||
+          result.sampling_rate !== rate ||
+          !samples.every(Number.isFinite) ||
+          !samples.some(s=>Math.abs(s)>0.001))
+        throw new Error("Invalid audio: "+voice);
+      parts.push(samples);
+      log(voice+" generated: "+
+        (samples.length/rate).toFixed(2)+" seconds");
+    }
+
+    const gap = rate/3;
+    pcm = new Int16Array(
+      parts[0].length+gap+parts[1].length
+    );
+    let offset = 0;
+    for (const part of parts) {
+      part.forEach((s,i)=>{
+        pcm[offset+i] =
+          Math.round(Math.max(-1,Math.min(1,s))*32767);
+      });
+      offset += part.length+gap;
+    }
+
+    wav = makeWav(pcm);
+    if(playbackURL) URL.revokeObjectURL(playbackURL);
+    playbackURL = URL.createObjectURL(wav);
+    $("player").src = playbackURL;
+    $("mp3").disabled = false;
+    $("wav").disabled = false;
+    log("Combined audio ready. Press play.");
+  } catch(e) {
+    log("ERROR: "+e.message);
+    console.error(e);
+  } finally {
+    $("generate").disabled = false;
+  }
+};
+
+$("wav").onclick = () => {
+  download(wav,"theatre-test.wav");
+  log("WAV download requested.");
+};
+
+$("mp3").onclick = () => {
+  try {
+    const encoder = new lamejs.Mp3Encoder(1,rate,128);
+    const chunks = [];
+    for(let i=0;i<pcm.length;i+=1152){
+      const data=encoder.encodeBuffer(
+        pcm.subarray(i,i+1152)
+      );
+      if(data.length) chunks.push(data);
+    }
+    chunks.push(encoder.flush());
+    const blob=new Blob(chunks,{type:"audio/mpeg"});
+    if(!blob.size) throw new Error("Empty MP3");
+    download(blob,"theatre-test.mp3");
+    log("MP3 encoded: "+blob.size+" bytes.");
+  } catch(e) {
+    log("MP3 ERROR: "+e.message);
+  }
+};
+</script>
+</body>
+</html>
