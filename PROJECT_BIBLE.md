@@ -45,3 +45,34 @@ R2 runtime tests pending.
 Master Bible Index and Universal Project Protocol apply.
 No unverified claims of successful testing.
 Verify software and model licences before release.
+
+## Checkpoint — 16 December 2026
+### R2 — Functional acceptance passed
+Implementation commit: c44b594.
+CEO live browser confirmation:
+- Kokoro model loaded.
+- Two distinct voices generated.
+- Sequential playback successful.
+- MP3 and WAV export confirmed.
+- No paid speech API required.
+
+Licence verification remains outstanding.
+
+### R3–R6 — Approved requirements
+- Paste scripts or upload TXT files.
+- Automatically detect characters and scenes.
+- Target 20 distinct voices, configurable.
+- Allow manual casting overrides.
+- Preserve character voices across scenes.
+- Exclude stage directions and flag ambiguity.
+- Preview parsed dialogue.
+- Minimum generation unit: one complete scene.
+- Support selected scenes and entire scripts.
+- Preserve MP3 and WAV export.
+
+Acceptance fixture: The Last Train.
+Three characters, twelve dialogue exchanges.
+Verify complete generation, consistent casting,
+correct sequencing and independent MP3 playback.
+
+Next action: implement and test R3–R6.
