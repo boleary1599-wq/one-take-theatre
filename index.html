@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>One Take Theatre — R2</title>
+<title>One Take Theatre</title>
 <style>
 body {
   background: #181818;
@@ -25,19 +25,36 @@ pre { white-space: pre-wrap; }
 </head>
 <body>
 <h1>ONE TAKE THEATRE</h1>
-<p>R2 — Speech Engine Test</p>
-<p><b>Arthur:</b> I thought you were leaving.</p>
-<p><b>Margaret:</b> I was. Something peculiar happened.</p>
-
-<button id="generate">Generate dialogue</button>
+<textarea id="script" rows="16" style="width:100%;font:inherit" placeholder="Paste script here"></textarea>
+<p><input type="file" id="file" accept=".txt,text/plain"> <button id="example">Load test script</button><button id="parse">Analyse script</button></p>
+<label>Maximum cast <input id="limit" type="number" min="1" max="20" value="20"></label>
+<div id="cast"></div><div id="scenes"></div><pre id="preview"></pre>
+<button id="generate" disabled>Generate selected scenes</button>
 <button id="mp3" disabled>Save MP3</button>
 <button id="wav" disabled>Save WAV</button>
 <audio id="player" controls></audio>
 <pre id="status">Ready.</pre>
 
 <script type="module">
+import {parse,fixture} from "./parser.mjs";
 const $ = id => document.getElementById(id);
-let pcm, wav, tts, playbackURL;
+let pcm, wav, tts, playbackURL, parsed;
+const voices=["am_michael","af_heart","am_adam","af_bella","am_echo","af_nicole","am_eric","af_sarah","am_fenrir","af_sky","am_liam","af_alloy","am_onyx","af_aoede","am_puck","af_jessica","am_santa","af_kore","af_nova","af_river"];
+$("example").onclick=()=>{$("script").value=fixture; analyse()};
+$("file").onchange=async()=>{if($("file").files[0]){$("script").value=await $("file").files[0].text();analyse()}};
+$("script").oninput=()=>{$("generate").disabled=true};
+$("limit").onchange=()=>{$("generate").disabled=true};
+$("parse").onclick=analyse;
+function analyse(){
+ parsed=parse($("script").value);
+ $("cast").replaceChildren();$("scenes").replaceChildren();
+ $("preview").textContent=parsed.warnings.join("\n")+"\n"+parsed.scenes.map(s=>s.name+"\n"+s.lines.map(l=>l.speaker+": "+l.text).join("\n")).join("\n\n");
+ if(parsed.characters.length>Math.min(20,Number($("limit").value))||!parsed.characters.length){$("generate").disabled=true;log("Cast exceeds limit or no dialogue found.");return}
+ parsed.characters.forEach((name,i)=>{const label=document.createElement("label");label.textContent=name+" ";const sel=document.createElement("select");sel.dataset.character=name;voices.forEach(v=>sel.add(new Option(v,v)));sel.value=voices[i];label.append(sel);$("cast").append(label,document.createElement("br"))});
+ parsed.scenes.forEach((s,i)=>{const label=document.createElement("label");const cb=document.createElement("input");cb.type="checkbox";cb.checked=true;cb.value=i;label.append(cb,document.createTextNode(s.name));$("scenes").append(label,document.createElement("br"))});
+ $("generate").disabled=false;
+}
+
 const rate = 24000;
 const log = text => $("status").textContent += "\n" + text;
 
@@ -75,6 +92,11 @@ function download(blob,name) {
 }
 
 $("generate").onclick = async () => {
+  const cast=Object.fromEntries([...$("cast").querySelectorAll("select")].map(s=>[s.dataset.character,s.value]));
+  const selected=[...$("scenes").querySelectorAll("input:checked")].map(c=>parsed.scenes[Number(c.value)]);
+  const dialogue=selected.flatMap(s=>s.lines);
+  if(!dialogue.length||new Set(Object.values(cast)).size!==Object.keys(cast).length){log("Select scenes and assign distinct voices.");return}
+  if(parsed.warnings.length&&!confirm("Review parser warnings before generating. Continue?"))return;
   $("generate").disabled = true;
   $("mp3").disabled = true;
   $("wav").disabled = true;
@@ -92,10 +114,7 @@ $("generate").onclick = async () => {
     log("Model loaded.");
 
     const parts = [];
-    for (const [text,voice] of [
-      ["I thought you were leaving.","am_michael"],
-      ["I was. Something peculiar happened.","af_heart"]
-    ]) {
+    for (const [text,voice] of dialogue.map(l=>[l.text,cast[l.speaker]])) {
       const result = await tts.generate(text,{voice});
       const samples = result.audio;
       if (!samples?.length ||
@@ -110,7 +129,7 @@ $("generate").onclick = async () => {
 
     const gap = rate/3;
     pcm = new Int16Array(
-      parts[0].length+gap+parts[1].length
+      parts.reduce((n,p)=>n+p.length,0)+gap*(parts.length-1)
     );
     let offset = 0;
     for (const part of parts) {
@@ -132,12 +151,13 @@ $("generate").onclick = async () => {
     log("ERROR: "+e.message);
     console.error(e);
   } finally {
-    $("generate").disabled = false;
+    $("generate").disabled = true;
+    analyse();
   }
 };
 
 $("wav").onclick = () => {
-  download(wav,"theatre-test.wav");
+  download(wav,"theatre.wav");
   log("WAV download requested.");
 };
 
@@ -154,7 +174,7 @@ $("mp3").onclick = () => {
     chunks.push(encoder.flush());
     const blob=new Blob(chunks,{type:"audio/mpeg"});
     if(!blob.size) throw new Error("Empty MP3");
-    download(blob,"theatre-test.mp3");
+    download(blob,"theatre.mp3");
     log("MP3 encoded: "+blob.size+" bytes.");
   } catch(e) {
     log("MP3 ERROR: "+e.message);
