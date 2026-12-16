@@ -39,7 +39,7 @@ R10: Complete ten-minute script test
 ## Checkpoint
 R1 preliminary research undertaken.
 Repository created and cloned successfully.
-R2 runtime tests pending.
+R2 functional acceptance user-confirmed on 16 December 2026: model loading, two distinct voices, sequential playback, MP3 and WAV export. Licence verification pending. Next: R3–R6 script parsing, casting and complete scene generation.
 
 ## Governance
 Master Bible Index and Universal Project Protocol apply.
