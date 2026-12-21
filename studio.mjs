@@ -1,5 +1,5 @@
-import {parse,fixture} from "./parser.mjs";
-import {RATE,VOICES,PACING,gapBefore,trimAudio,joinAudio,makeWav} from "./performance.mjs";
+import {parse,fixture} from "./parser.mjs?v=20261221b";
+import {RATE,VOICES,PACING,gapBefore,trimAudio,joinAudio,makeWav} from "./performance.mjs?v=20261221b";
 const $=id=>document.getElementById(id);
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
 const cast=new Map(),selected=new Map(),cache=new Map();
@@ -78,7 +78,7 @@ function showDialogue(){
   });
 }
 function analyse(){
-  parsed=parse($("script").value);dirty=false;
+  parsed=parse($("script").value);parsed.directions??=[];for(const scene of parsed.scenes)for(const line of scene.lines)line.notes??=[];dirty=false;
   const count=parsed.scenes.reduce((n,s)=>n+s.lines.length,0);
   $("summary").textContent=parsed.characters.length+" characters · "+parsed.scenes.length+" scenes · "+count+" dialogue lines · "+parsed.directions.length+" standalone directions omitted";
   $("workspace").hidden=!count;
